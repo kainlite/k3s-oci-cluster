@@ -53,7 +53,7 @@ resource "oci_core_instance_configuration" "k3s_server_template" {
 
       shape = var.compute_shape
       shape_config {
-        memory_in_gbs = "6"
+        memory_in_gbs = "12"
         ocpus         = "2"
       }
       source_details {
@@ -65,8 +65,16 @@ resource "oci_core_instance_configuration" "k3s_server_template" {
   }
 
   lifecycle {
+    # shape_config is ignored because an existing deployment cannot have it
+    # applied: OCI returns 409 when deleting a configuration still attached to a
+    # pool, so the replacement must be create_before_destroy, and that needs a
+    # 3rd config slot while Always Free caps config-count at 2. A fresh deploy
+    # still gets the values above; resize a running server on the instance
+    # itself. Leaving this unignored makes every plan want a replacement that
+    # can never apply, and that plan also destroys the load balancer backends.
     ignore_changes = [
-      instance_details[0].launch_details[0].metadata
+      instance_details[0].launch_details[0].metadata,
+      instance_details[0].launch_details[0].shape_config,
     ]
   }
 }
@@ -135,6 +143,13 @@ resource "oci_core_instance_configuration" "k3s_worker_template" {
       }
     }
   }
+
+  lifecycle {
+    # See the note on k3s_server_template.
+    ignore_changes = [
+      instance_details[0].launch_details[0].shape_config,
+    ]
+  }
 }
 
 resource "oci_core_instance_configuration" "k3s_server_template_paid" {
@@ -192,7 +207,7 @@ resource "oci_core_instance_configuration" "k3s_server_template_paid" {
 
       shape = var.compute_shape
       shape_config {
-        memory_in_gbs = "6"
+        memory_in_gbs = "12"
         ocpus         = "2"
       }
       source_details {
@@ -201,5 +216,12 @@ resource "oci_core_instance_configuration" "k3s_server_template_paid" {
       }
 
     }
+  }
+
+  lifecycle {
+    # See the note on k3s_server_template.
+    ignore_changes = [
+      instance_details[0].launch_details[0].shape_config,
+    ]
   }
 }

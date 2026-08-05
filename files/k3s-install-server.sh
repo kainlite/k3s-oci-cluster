@@ -185,3 +185,57 @@ fi
 %{ endif }
 
 %{ endif }
+
+%{ if ingress_on_servers }
+# With no worker pool the public LB targets the servers, so this node terminates
+# 80/443 itself. Traefik only trusts PROXY protocol from inside the VCN subnet,
+# so the header has to be added here rather than pointing the LB at the NodePort.
+DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y nginx libnginx-mod-stream
+
+cat << EOF > /etc/nginx/nginx.conf
+load_module /usr/lib/nginx/modules/ngx_stream_module.so;
+
+user www-data;
+worker_processes auto;
+pid /run/nginx.pid;
+
+events {
+  worker_connections 768;
+}
+
+stream {
+  upstream k3s-http {
+    server $local_ip:${ingress_controller_http_nodeport} max_fails=3 fail_timeout=10s;
+  }
+  upstream k3s-https {
+    server $local_ip:${ingress_controller_https_nodeport} max_fails=3 fail_timeout=10s;
+  }
+
+  log_format basic '\$remote_addr [\$time_local] '
+    '\$protocol \$status \$bytes_sent \$bytes_received '
+    '\$session_time "\$upstream_addr" '
+    '"\$upstream_bytes_sent" "\$upstream_bytes_received" "\$upstream_connect_time"';
+
+  access_log /var/log/nginx/k3s_access.log basic;
+  error_log  /var/log/nginx/k3s_error.log;
+
+  proxy_protocol on;
+
+  server {
+    listen ${https_lb_port};
+    proxy_pass k3s-https;
+    proxy_next_upstream on;
+  }
+
+  server {
+    listen ${http_lb_port};
+    proxy_pass k3s-http;
+    proxy_next_upstream on;
+  }
+}
+EOF
+
+nginx -t
+systemctl enable nginx
+systemctl restart nginx
+%{ endif }

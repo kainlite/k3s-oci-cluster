@@ -131,12 +131,12 @@ variable "ingress_controller_https_nodeport" {
 
 variable "k3s_server_pool_size" {
   type    = number
-  default = 2
+  default = 1
 }
 
 variable "k3s_worker_pool_size" {
   type    = number
-  default = 3
+  default = 2
 }
 
 variable "unique_tag_key" {
@@ -152,6 +152,12 @@ variable "unique_tag_value" {
 variable "my_public_ip_cidr" {
   type        = string
   description = "My public ip CIDR"
+}
+
+variable "additional_public_ip_cidr" {
+  type        = string
+  default     = ""
+  description = "Additional public ip CIDR to allow access"
 }
 
 variable "install_traefik" {

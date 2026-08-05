@@ -12,7 +12,7 @@ resource "oci_core_default_security_list" "default_security_list" {
     protocol = 1 # icmp
     source   = var.my_public_ip_cidr
 
-    description = "Allow icmp from  ${var.my_public_ip_cidr}"
+    description = "Allow icmp from ${var.my_public_ip_cidr}"
 
   }
 
@@ -25,6 +25,28 @@ resource "oci_core_default_security_list" "default_security_list" {
     tcp_options {
       min = 22
       max = 22
+    }
+  }
+
+  dynamic "ingress_security_rules" {
+    for_each = var.additional_public_ip_cidr != "" ? [var.additional_public_ip_cidr] : []
+    content {
+      protocol    = 1 # icmp
+      source      = ingress_security_rules.value
+      description = "Allow icmp from ${ingress_security_rules.value}"
+    }
+  }
+
+  dynamic "ingress_security_rules" {
+    for_each = var.additional_public_ip_cidr != "" ? [var.additional_public_ip_cidr] : []
+    content {
+      protocol    = 6 # tcp
+      source      = ingress_security_rules.value
+      description = "Allow SSH from ${ingress_security_rules.value}"
+      tcp_options {
+        min = 22
+        max = 22
+      }
     }
   }
 

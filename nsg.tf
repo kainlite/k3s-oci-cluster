@@ -54,9 +54,29 @@ resource "oci_core_network_security_group_security_rule" "allow_kubeapi_from_all
   direction                 = "INGRESS"
   protocol                  = 6 # tcp
 
-  description = "Allow HTTPS from all"
+  description = "Allow kube-api from ${var.my_public_ip_cidr}"
 
   source      = var.my_public_ip_cidr
+  source_type = "CIDR_BLOCK"
+  stateless   = false
+
+  tcp_options {
+    destination_port_range {
+      max = var.kube_api_port
+      min = var.kube_api_port
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "allow_kubeapi_from_additional" {
+  count                     = var.expose_kubeapi && var.additional_public_ip_cidr != "" ? 1 : 0
+  network_security_group_id = oci_core_network_security_group.public_lb_nsg.id
+  direction                 = "INGRESS"
+  protocol                  = 6 # tcp
+
+  description = "Allow kube-api from ${var.additional_public_ip_cidr}"
+
+  source      = var.additional_public_ip_cidr
   source_type = "CIDR_BLOCK"
   stateless   = false
 
@@ -146,6 +166,50 @@ resource "oci_core_network_security_group_security_rule" "nsg_to_instances_kubea
     destination_port_range {
       max = var.kube_api_port
       min = var.kube_api_port
+    }
+  }
+}
+
+# With no worker pool the servers carry ingress, so the public LB has to reach
+# 80/443 on them. These go on the NSG the servers already have rather than
+# attaching a second NSG, which would force a replacement of the instance
+# configuration (and the Always Free config-count limit is 2).
+resource "oci_core_network_security_group_security_rule" "nsg_to_servers_http" {
+  count                     = local.ingress_on_workers ? 0 : 1
+  network_security_group_id = oci_core_network_security_group.lb_to_instances_kubeapi.id
+  direction                 = "INGRESS"
+  protocol                  = 6 # tcp
+
+  description = "Allow HTTP from the public LB"
+
+  source      = oci_core_network_security_group.public_lb_nsg.id
+  source_type = "NETWORK_SECURITY_GROUP"
+  stateless   = false
+
+  tcp_options {
+    destination_port_range {
+      max = var.http_lb_port
+      min = var.http_lb_port
+    }
+  }
+}
+
+resource "oci_core_network_security_group_security_rule" "nsg_to_servers_https" {
+  count                     = local.ingress_on_workers ? 0 : 1
+  network_security_group_id = oci_core_network_security_group.lb_to_instances_kubeapi.id
+  direction                 = "INGRESS"
+  protocol                  = 6 # tcp
+
+  description = "Allow HTTPS from the public LB"
+
+  source      = oci_core_network_security_group.public_lb_nsg.id
+  source_type = "NETWORK_SECURITY_GROUP"
+  stateless   = false
+
+  tcp_options {
+    destination_port_range {
+      max = var.https_lb_port
+      min = var.https_lb_port
     }
   }
 }
