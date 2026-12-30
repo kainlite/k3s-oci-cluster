@@ -77,7 +77,10 @@ spec:
       websecure:
         nodePort: ${ingress_controller_https_nodeport}
     service:
+      # Chart 40 reads spec.type and ignores type, charts before it the reverse.
       type: NodePort
+      spec:
+        type: NodePort
     additionalArguments:
       - "--entryPoints.web.proxyProtocol.trustedIPs=10.0.0.0/24"
       - "--entryPoints.websecure.proxyProtocol.trustedIPs=10.0.0.0/24"
